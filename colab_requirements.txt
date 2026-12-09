@@ -14,3 +14,8 @@ hdf5plugin
 imageio[ffmpeg]
 scikit-learn
 zstandard
+# OGBench-Cube environment (swm/OGBCube-v0 imports mujoco, dm_control.mjcf, ogbench.manipspace).
+# mujoco<3.12 as in stable-worldmodel's [env] extra.
+ogbench
+mujoco<3.12
+dm_control

@@ -130,6 +130,21 @@ tests/test_vqbet.py       CPU tests
 
 Dependencies are pinned in `colab_requirements.txt`: stable-worldmodel at a fixed GitHub commit, and `transformers<5`.
 
+## Second task: OGBench-Cube (in progress)
+
+The PushT project above is kept as is. OGBench-Cube (single cube, `swm/OGBCube-v0`) is added as a second task with only three methods:
+
+| ID | Method |
+|---|---|
+| `vqbet` | VQ-BeT policy on LeWM embeddings, greedy, replan every block (as M1) |
+| `cem` | LeWM + CEM, 300 × 30 (the LeWM paper's planner, as M0) |
+| `prior` | VQ-BeT prior + LeWM planning: 64 imagined plans + 3 CEM refinement rounds (as M2+) |
+
+- **Protocol:** the LeWM paper's Cube protocol: 50 episodes (seed 42), goal = the state 25 steps later, 50-step budget, frameskip 5. Success means the cube is within 4 cm of its goal position.
+- **Model and data:** the pretrained `quentinll/lewm-cube` and its expert dataset (`ogbench/cube_single_expert`). Actions are 5-d per step, so a block is 25-d.
+- **Status:** step 1 (environment, data and LeWM checks plus a random baseline) is in `notebooks/colab_cube.ipynb`. Training and the three evaluations come next.
+- **Files:** `scripts/check_cube_env.py`, `scripts/eval_cube.py`, `notebooks/colab_cube.ipynb`. Drive folder: `MyDrive/quest_wm_cube/`.
+
 ## Next steps
 - Extra seeds and a success-vs-compute Pareto sweep (notebook cells already added).
 - Full slot-insertion task (coverage metric), and a second task: OGBench-Cube.

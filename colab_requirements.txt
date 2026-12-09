@@ -15,7 +15,18 @@ imageio[ffmpeg]
 scikit-learn
 zstandard
 # OGBench-Cube environment (swm/OGBCube-v0 imports mujoco, dm_control.mjcf, ogbench.manipspace).
-# mujoco<3.12 as in stable-worldmodel's [env] extra.
-ogbench
-mujoco<3.12
-dm_control
+# mujoco<3.12 as in stable-worldmodel's [env] extra; 3.11.0 has Python 3.13 wheels.
+# dm_control and ogbench are installed with --no-deps in the notebook: dm_control requires labmaze,
+# which has no Python 3.13 wheel and fails to build on Colab (only its locomotion arenas use it).
+# These are their remaining runtime deps:
+mujoco==3.11.0
+absl-py
+dm-env
+dm-tree
+glfw
+lxml
+pyopengl
+pyparsing
+protobuf
+scipy
+gymnasium[mujoco]

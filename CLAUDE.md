@@ -44,6 +44,8 @@ README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
 - The env/reset protocol is copied from third_party/stable-worldmodel/scripts/plan/config/cube.yaml.
   The dataset column `privileged_block_0_pos` becomes `goal_privileged_block_0_pos` in the goal row
   (swm `_extract_init_goal`). CubeEnv only recomputes success in `post_step()`.
+- `eval_cube.py --method cem` defaults to 10 CEM iterations (paper App. D: 10 on Cube, 30 on PushT). Every result.json
+  holds `episode_trivial` and `success_rate_nontrivial` (the cube already starts within 4 cm of its goal in about 37% of episodes).
 - Cube actions are 5-d, so a block is 25-d. scripts/train_vqbet.py still hard-codes `action_dim = 2 * frameskip`,
   so it must be generalised before training on Cube.
 

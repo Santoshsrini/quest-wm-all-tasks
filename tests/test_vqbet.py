@@ -81,10 +81,11 @@ def test_pad_history():
 class StubWM(nn.Module):
     """Same interface as stable_worldmodel LeWM: encode / predict / action_encoder / rollout."""
 
-    def __init__(self):
+    def __init__(self, a: int = A):
         super().__init__()
+        self.a = a
         self.enc = nn.Linear(3 * 4 * 4, D)
-        self.action_encoder = nn.Linear(A, D)
+        self.action_encoder = nn.Linear(a, D)
         self.pred = nn.Linear(D, D)
         self.predictor = SimpleNamespace(num_frames=3)
 
@@ -99,8 +100,9 @@ class StubWM(nn.Module):
     def rollout(self, info, cand):
         B, S, T = cand.shape[:3]
         emb = info["emb"].reshape(B * S, -1, D)
-        hist = info["action_history"].reshape(B * S, -1, A) if "action_history" in info else cand.new_zeros(B * S, 0, A)
-        _, lat = imagine_like(self, emb, hist, cand.reshape(B * S, T, A))
+        a = self.a
+        hist = info["action_history"].reshape(B * S, -1, a) if "action_history" in info else cand.new_zeros(B * S, 0, a)
+        _, lat = imagine_like(self, emb, hist, cand.reshape(B * S, T, a))
         info["predicted_emb"] = lat.view(B, S, -1, D)
         return info
 
@@ -149,6 +151,24 @@ def test_solver_end_to_end_and_prior_beats_greedy_cost():
     solver1 = VQBeTPriorSolver(StubCost(wm), pol, num_samples=1, greedy=True, device="cpu")
     solver1.configure(action_space=space, n_envs=3, config=SimpleNamespace(action_block=5, horizon=4))
     assert solver1(info)["actions"].shape == (3, 4, A)
+
+
+def test_solver_cube_shapes_single_frame_context():
+    """Cube: 5-d actions x block 5 = 25-d blocks; history_len=1 (one frame, no action history)."""
+    torch.manual_seed(0)
+    a = 25
+    wm = StubWM(a).eval()
+    pol = build_vqbet({**CFG, "action_dim": a}).eval()
+    space = SimpleNamespace(shape=(3, 5))
+    info = {"pixels": torch.randn(3, 1, 3, 4, 4), "goal": torch.randn(3, 1, 3, 4, 4)}
+    prior = VQBeTPriorSolver(StubCost(wm), pol, num_samples=64, n_refine=3, refine_samples=64,
+                             topk=8, device="cpu", seed=0)  # PushT M2+ settings
+    prior.configure(action_space=space, n_envs=3, config=SimpleNamespace(action_block=5, horizon=5))
+    out = prior(info)
+    assert prior.action_dim == a and out["actions"].shape == (3, 5, a) and len(out["costs"]) == 3
+    policy = VQBeTPriorSolver(StubCost(wm), pol, num_samples=1, greedy=True, device="cpu")
+    policy.configure(action_space=space, n_envs=3, config=SimpleNamespace(action_block=5, horizon=1))
+    assert policy(info)["actions"].shape == (3, 1, a)
 
 
 def test_save_load_roundtrip(tmp_path):

@@ -10,7 +10,12 @@ Methods:
   --method cem       LeWM + CEM, the paper's planner: 300 samples x 10 iterations, top-30 elites,
                      initial variance 1, horizon 5 blocks (25 env steps), execute all 5 then replan.
                      (Paper: 10 iterations on Cube, 30 on PushT; --cem_steps 30 to match swm's config.)
-  (vqbet and prior come after VQ-BeT is trained on Cube)
+  --method vqbet     VQ-BeT policy alone (PushT M1): one greedy 5-step block from the policy on the LeWM
+                     embedding of the current frame, executed, then the policy is queried again. No imagination.
+  --method prior     VQ-BeT prior + LeWM planning (PushT M2+): sample 64 five-block plans from VQ-BeT inside
+                     LeWM's imagination, then 3 CEM rounds (64 samples each) started from the best 8; same
+                     cost, horizon and replanning as --method cem (256 imagined rollouts per replan vs 3000).
+  Both need --vqbet_ckpt (trained by train_vqbet.py on LeWM-cube embeddings).
 
 Besides the overall success rate, every run reports success on the *non-trivial* episodes: those
 where the cube is not already within 4 cm of its goal at the start (about 37% of starts are
@@ -51,8 +56,9 @@ SUCCESS_RADIUS = 0.04  # metres, CubeEnv._compute_successes
 
 def get_args():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--method", default="random", choices=["random", "cem"])
-    ap.add_argument("--tag", default=None, help="results/W&B name (default: random / cem_300x<steps>)")
+    ap.add_argument("--method", default="random", choices=["random", "cem", "vqbet", "prior"])
+    ap.add_argument("--tag", default=None, help="results/W&B name (default: random / cem_300x<steps> / vqbet_policy / prior<N>_ref<k>)")
+    ap.add_argument("--vqbet_ckpt", default=None, help="vqbet.pt (methods vqbet and prior)")
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--dataset", required=True, help="local path to cube_single_expert.h5")
     ap.add_argument("--wm", default="quentinll/lewm-cube", help="load_pretrained name")
@@ -68,6 +74,12 @@ def get_args():
     ap.add_argument("--cem_samples", type=int, default=300)
     ap.add_argument("--cem_steps", type=int, default=10)
     ap.add_argument("--cem_topk", type=int, default=30)
+    # VQ-BeT prior (--method prior), PushT M2+ settings
+    ap.add_argument("--num_samples", type=int, default=64)
+    ap.add_argument("--n_refine", type=int, default=3)
+    ap.add_argument("--refine_samples", type=int, default=64)
+    ap.add_argument("--topk", type=int, default=8)
+    ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--no_video", action="store_true")
     ap.add_argument("--n_videos", type=int, default=4, help="successful rollouts to upload (plus half as many failures)")
     ap.add_argument("--no_wandb", action="store_true")
@@ -107,9 +119,27 @@ def build_policy(args, dataset):
     model = load_lewm(args.wm, "cuda")
     model.interpolate_pos_encoding = True
     cost = swm.planning.ShootingCostEvaluator(model, swm.planning.GoalMSE())
-    solver = swm.planning.solver.CEMSolver(
-        cost=cost, batch_size=args.num_eval, num_samples=args.cem_samples, var_scale=1.0,
-        n_steps=args.cem_steps, topk=args.cem_topk, device="cuda", seed=args.seed)
+    if args.method == "cem":
+        solver = swm.planning.solver.CEMSolver(
+            cost=cost, batch_size=args.num_eval, num_samples=args.cem_samples, var_scale=1.0,
+            n_steps=args.cem_steps, topk=args.cem_topk, device="cuda", seed=args.seed)
+    else:
+        from questwm.io import load_vqbet
+        from questwm.solver import VQBeTPriorSolver
+
+        assert args.vqbet_ckpt, "--vqbet_ckpt is required for methods vqbet and prior"
+        vqbet, ckpt = load_vqbet(args.vqbet_ckpt, "cuda")
+        want = act.shape[1] * args.action_block
+        assert ckpt["cfg"]["action_dim"] == want, \
+            f"checkpoint action_dim {ckpt['cfg']['action_dim']} != {want} (Cube: 5 per step x block)"
+        policy_only = args.method == "vqbet"
+        solver = VQBeTPriorSolver(
+            cost=cost, policy=vqbet, num_samples=1 if policy_only else args.num_samples,
+            temperature=args.temperature, greedy=policy_only, n_refine=0 if policy_only else args.n_refine,
+            refine_samples=args.refine_samples, topk=args.topk,
+            wm_history=getattr(model.predictor, "num_frames", 3), device="cuda", seed=args.seed)
+        if policy_only:  # one block, executed, then query the policy again
+            args.horizon = args.receding_horizon = 1
     timed = TimedSolver(solver)
     cfg = swm.PlanConfig(horizon=args.horizon, receding_horizon=args.receding_horizon,
                          history_len=args.history_len, action_block=args.action_block)
@@ -119,7 +149,9 @@ def build_policy(args, dataset):
 
 def main():
     args = get_args()
-    args.tag = args.tag or (f"cem_{args.cem_samples}x{args.cem_steps}" if args.method == "cem" else args.method)
+    default_tag = {"cem": f"cem_{args.cem_samples}x{args.cem_steps}", "vqbet": "vqbet_policy",
+                   "prior": f"prior{args.num_samples}_ref{args.n_refine}"}
+    args.tag = args.tag or default_tag.get(args.method, args.method)
     out_dir = Path(args.out_dir) / args.tag
     out_dir.mkdir(parents=True, exist_ok=True)
 

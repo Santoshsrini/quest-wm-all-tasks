@@ -50,6 +50,14 @@ README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
   (`action_dim = A * frameskip`). Cube embeddings: `embed_dataset.py --wm quentinll/lewm-cube` (default is
   lewm-pusht); meta.json records `wm` and `action_dim`. Drive: quest_wm_cube/embeddings/lewm_cube.
 
+## Third task: Two-Room (in progress, same three methods as Cube)
+- scripts/check_tworoom_env.py, notebooks/colab_tworoom.ipynb. Drive: MyDrive/quest_wm_tworoom. W&B: `quest-wm-tworoom`.
+- scripts/eval_task.py is eval_cube.py generalised with a `TASKS` table (`--task {cube,tworoom}`). eval_cube.py
+  stays as the reference script for the Cube results.
+- Protocol from third_party/le-wm/config/eval/tworoom.yaml: callables `_set_state(proprio)` / `_set_goal_state(goal_proprio)`,
+  success = agent within 16 px of the target (`terminated` in TwoRoomEnv.step). Actions are 2-d (block 10-d).
+  LeWM `quentinll/lewm-tworooms` uses a 1-frame predictor history; CEM 300 x 10 as on Cube.
+
 ## Pipeline (scripts/, each invoked from the notebook)
 1. `embed_dataset.py --h5 ... --encoder {lewm,resnet18,dinov2} --out_dir E/<enc>`: encodes every
    frame once with a frozen encoder. Writes emb.npy (fp16), action.npy (z-scored per step),

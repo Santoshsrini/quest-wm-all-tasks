@@ -146,6 +146,12 @@ The PushT project above is kept as is. OGBench-Cube (single cube, `swm/OGBCube-v
 - **Trivial episodes:** in about 37% of starts the cube already sits within 4 cm of its goal, so a do-nothing policy scores about 37%. Every eval therefore also reports success on the non-trivial episodes.
 - **Files:** `scripts/check_cube_env.py`, `scripts/eval_cube.py`, `notebooks/colab_cube.ipynb`. Drive folder: `MyDrive/quest_wm_cube/`.
 
+## Third task: Two-Room (in progress)
+Same three methods as Cube, on Two-Room: 2D navigation from one room to the other through a door (LeWM's
+`quentinll/lewm-tworooms` and the authors' 10,000-episode dataset). Same protocol; success = the agent ends within
+16 px of the goal. Stage 1 (environment, data and LeWM checks, random baseline) is set up in
+`notebooks/colab_tworoom.ipynb`.
+
 ## Next steps
 - Extra seeds and a success-vs-compute Pareto sweep (notebook cells already added).
 - Full slot-insertion task (coverage metric), and a second task: OGBench-Cube.

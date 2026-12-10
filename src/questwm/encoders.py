@@ -10,15 +10,15 @@ from __future__ import annotations
 import torch
 
 
-def build_encoder(name: str, device: str):
-    """Returns (encode_fn, dim)."""
+def build_encoder(name: str, device: str, wm: str = "quentinll/lewm-pusht"):
+    """Returns (encode_fn, dim). ``wm`` picks the LeWM checkpoint for ``name="lewm"``."""
     if name == "lewm":
         from questwm.wm import load_lewm
 
-        wm = load_lewm("quentinll/lewm-pusht", device)
+        model = load_lewm(wm, device)
 
         def enc(x: torch.Tensor) -> torch.Tensor:
-            return wm.encode({"pixels": x[:, None]})["emb"][:, 0]
+            return model.encode({"pixels": x[:, None]})["emb"][:, 0]
 
         return enc, 192
     if name == "resnet18":

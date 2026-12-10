@@ -1,11 +1,11 @@
-"""Pre-compute frozen-encoder embeddings for every frame of the PushT dataset.
+"""Pre-compute frozen-encoder embeddings for every frame of a dataset (PushT or Cube).
 
 The LeWM encoder is frozen for VQ-BeT training (M1/M2), so we encode the
 dataset once and train VQ-BeT on 192-d vectors instead of images.
 
 Outputs (in --out_dir):
   emb.npy        (N, D) float16   per-frame embeddings
-  action.npy     (N, 2) float32   z-scored per-step actions (NaN -> 0)
+  action.npy     (N, A) float32   z-scored per-step actions (NaN -> 0); A=2 PushT, 5 Cube
   state.npy      (N, S) float32   raw env state (for probing)
   ep_len.npy, ep_offset.npy       episode layout (same as the .h5)
   meta.json                       encoder name, action mean/std, shapes
@@ -13,6 +13,7 @@ Outputs (in --out_dir):
 Usage (Colab):
   python scripts/embed_dataset.py --h5 /content/data/datasets/pusht_expert_train.h5 \
       --encoder lewm --out_dir /content/drive/MyDrive/quest_wm/embeddings/lewm
+  Cube: add --wm quentinll/lewm-cube (the LeWM checkpoint trained on Cube).
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ def main() -> None:
     ap.add_argument("--h5", required=True)
     ap.add_argument("--out_dir", required=True)
     ap.add_argument("--encoder", default="lewm", choices=["lewm", "resnet18", "dinov2"])
+    ap.add_argument("--wm", default="quentinll/lewm-pusht", help="LeWM checkpoint (encoder=lewm)")
     ap.add_argument("--img_size", type=int, default=224)
     ap.add_argument("--chunk", type=int, default=1024)
     ap.add_argument("--max_episodes", type=int, default=0, help="0 = all")
@@ -87,7 +89,7 @@ def main() -> None:
     np.save(out / "ep_len.npy", ep_len)
     np.save(out / "ep_offset.npy", ep_off)
 
-    enc, dim = build_encoder(args.encoder, args.device)
+    enc, dim = build_encoder(args.encoder, args.device, wm=args.wm)
     emb = np.lib.format.open_memmap(out / "emb.npy", mode="w+", dtype=np.float16, shape=(n_total, dim))
     pix = f["pixels"]
     starts = list(range(0, n_total, args.chunk))
@@ -114,6 +116,8 @@ def main() -> None:
 
     meta = {
         "encoder": args.encoder,
+        "wm": args.wm if args.encoder == "lewm" else None,
+        "action_dim": int(act.shape[1]),
         "dim": dim,
         "n_frames": n_total,
         "n_episodes": int(len(ep_len)),

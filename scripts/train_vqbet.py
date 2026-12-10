@@ -67,11 +67,11 @@ def get_args():
     return ap.parse_args()
 
 
-def model_cfg(args, emb_dim: int) -> dict:
+def model_cfg(args, emb_dim: int, step_action_dim: int) -> dict:
     keys = ["n_hist", "vq_layers", "codebook_size", "vq_latent_dim", "vq_hidden_dim",
             "d_model", "depth", "heads", "dropout", "offset_weight", "secondary_weight", "frameskip"]
     cfg = {k: getattr(args, k) for k in keys}
-    cfg.update(emb_dim=emb_dim, action_dim=2 * args.frameskip)
+    cfg.update(emb_dim=emb_dim, action_dim=step_action_dim * args.frameskip)  # 10 PushT, 25 Cube
     return cfg
 
 
@@ -95,7 +95,7 @@ def main():
     val = EmbeddingSampler(args.emb_dir, split="val", **kw)
     print(f"train samples {len(train)} ({train.n_episodes} eps) | val {len(val)} ({val.n_episodes} eps) | dim {train.dim}")
 
-    cfg = model_cfg(args, train.dim)
+    cfg = model_cfg(args, train.dim, train.act.size(1))
     policy = build_vqbet(cfg).to(dev)
     vq = policy.vqvae
     head_params = [p for n, p in policy.named_parameters() if not n.startswith("vqvae.")]

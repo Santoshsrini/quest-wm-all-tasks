@@ -46,8 +46,9 @@ README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
   (swm `_extract_init_goal`). CubeEnv only recomputes success in `post_step()`.
 - `eval_cube.py --method cem` defaults to 10 CEM iterations (paper App. D: 10 on Cube, 30 on PushT). Every result.json
   holds `episode_trivial` and `success_rate_nontrivial` (the cube already starts within 4 cm of its goal in about 37% of episodes).
-- Cube actions are 5-d, so a block is 25-d. scripts/train_vqbet.py still hard-codes `action_dim = 2 * frameskip`,
-  so it must be generalised before training on Cube.
+- Cube actions are 5-d, so a block is 25-d. train_vqbet.py takes the per-step action dim from action.npy
+  (`action_dim = A * frameskip`). Cube embeddings: `embed_dataset.py --wm quentinll/lewm-cube` (default is
+  lewm-pusht); meta.json records `wm` and `action_dim`. Drive: quest_wm_cube/embeddings/lewm_cube.
 
 ## Pipeline (scripts/, each invoked from the notebook)
 1. `embed_dataset.py --h5 ... --encoder {lewm,resnet18,dinov2} --out_dir E/<enc>`: encodes every

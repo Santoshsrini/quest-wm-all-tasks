@@ -1,6 +1,6 @@
 """GPU-resident sampler over pre-computed embeddings (see scripts/embed_dataset.py).
 
-One sample = (z_hist (h, D), z_goal (D), action_block (fs * 2)) where
+One sample = (z_hist (h, D), z_goal (D), action_block (fs * A)) where (A = per-step action dim)
   * z_hist are the frames t - fs*(h-1), ..., t (clamped to the episode start,
     which matches ``pad_history`` at inference time),
   * the action block is the ``fs`` z-scored actions a_t .. a_{t+fs-1},

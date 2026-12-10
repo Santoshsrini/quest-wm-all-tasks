@@ -142,7 +142,7 @@ The PushT project above is kept as is. OGBench-Cube (single cube, `swm/OGBCube-v
 
 - **Protocol:** the LeWM paper's Cube protocol: 50 episodes (seed 42), goal = the state 25 steps later, 50-step budget, frameskip 5. Success means the cube is within 4 cm of its goal position.
 - **Model and data:** the pretrained `quentinll/lewm-cube` and its expert dataset (`ogbench/cube_single_expert`). Actions are 5-d per step, so a block is 25-d.
-- **Status:** step 1 (environment, data and LeWM checks) is done; the random baseline scores 40%. Step 2 is LeWM + CEM with the paper's Cube settings (300 samples × 10 iterations, top-30); the paper reports 74%. VQ-BeT training and its two methods come next.
+- **Status:** step 1 (environment, data and LeWM checks) is done. Step 2, LeWM + CEM with the paper's Cube settings (300 samples × 10 iterations, top-30), scores **76%** (paper: 74%) and **64%** on the 33 non-trivial episodes; random scores 40% / 9%. Step 3a: the whole dataset (2.01M frames) is embedded with LeWM-cube (13 min on an L4). Step 3b, VQ-BeT training, is next, then its two evals.
 - **Trivial episodes:** in about 37% of starts the cube already sits within 4 cm of its goal, so a do-nothing policy scores about 37%. Every eval therefore also reports success on the non-trivial episodes.
 - **Files:** `scripts/check_cube_env.py`, `scripts/eval_cube.py`, `notebooks/colab_cube.ipynb`. Drive folder: `MyDrive/quest_wm_cube/`.
 

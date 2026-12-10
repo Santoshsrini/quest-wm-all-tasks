@@ -58,7 +58,7 @@ README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
   success = agent within 16 px of the target (`terminated` in TwoRoomEnv.step). Actions are 2-d (block 10-d).
   The released `quentinll/lewm-tworooms` checkpoint has a 3-frame predictor history (paper text says 1); CEM 300 x 10.
 
-## Fourth task: DMC Reacher (in progress, same three methods)
+## Fourth task: DMC Reacher (done, same three methods)
 - scripts/check_reacher_env.py, notebooks/colab_reacher.ipynb. Drive: MyDrive/quest_wm_reacher. W&B: `quest-wm-reacher`.
   `eval_task.py --task reacher`.
 - Protocol from third_party/le-wm/config/eval/reacher.yaml: `swm/ReacherDMControl-v0` with `task=qpos_match`,

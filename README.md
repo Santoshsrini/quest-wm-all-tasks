@@ -193,10 +193,46 @@ needed only one replan.
 - The released `lewm-tworooms` checkpoint has a 3-frame predictor window (the paper text says 1); our code reads it
   from the checkpoint.
 
+## Fourth task: DMC Reacher
+Same three methods on DeepMind Control Reacher: a 2-joint arm must reach a goal **pose**, given as the image 25 steps
+ahead. Uses LeWM's `quentinll/lewm-reacher` and the authors' dataset (10,000 episodes × 201 steps, 2.01M frames).
+Same protocol (50 episodes, seed 42, goal = +25 steps, 50-step budget, official `qpos_match` task); success = every
+joint within 0.05 rad of the goal pose, at any step. No episode starts already solved, so all 50 are non-trivial.
+All four runs on one T4 High-RAM runtime (`notebooks/colab_reacher.ipynb`), so the time column is comparable.
+
+| Method | Success (50 episodes) | Time / replan (T4) |
+|---|---|---|
+| Random | 6/50 (12%) | – |
+| LeWM + CEM (300 × 10, top-30; the paper's planner) | 38/50 (76%) | 24.9 s |
+| **VQ-BeT policy alone** | 42/50 (84%) | **0.15 s** |
+| **VQ-BeT prior + LeWM** (64 samples + 3 CEM rounds) | **43/50 (86%)** | 3.3 s |
+
+- **The dataset is random play, not expert data.** The env check measured a step-to-step action correlation of 0.00
+  and an action spread of 0.577 (uniform random in [-1, 1]), matching the official dataset name `reacher_random`.
+  The paper's text describes SAC data; the released file is random.
+- **Both VQ-BeT methods beat CEM even so.** The prior solves 7 episodes CEM misses (CEM solves 2 the prior misses) and
+  plans about 7.5× faster. Hindsight goal relabelling turns random play into "how to get from this pose to that pose" data.
+- **Weak training numbers, good eval again:** held-out first-code accuracy 0.10 (chance 0.06), greedy action error 1.39
+  (predicting zeros ≈ 1.0); random actions carry little goal signal per block, but enough to steer.
+- **Policy alone and prior + LeWM are close** (42 vs 43; they disagree on 9 episodes, 5–4). The policy re-decides every
+  5 steps while the prior commits to 25-step plans, which may matter for Reacher's strict 0.05 rad target (not tested).
+- 3 episodes defeat every method.
+
+## Summary: three tasks, same three methods
+One run each under the LeWM paper's protocol (seed 42, 50 episodes).
+
+| Task | LeWM + CEM | VQ-BeT policy | VQ-BeT prior + LeWM |
+|---|---|---|---|
+| OGBench-Cube | 76% | 68% | **100%** |
+| Two-Room | 86% | **100%** | **100%** |
+| DMC Reacher | 76% | 84% | **86%** |
+
+VQ-BeT prior + LeWM is the best or tied-best method on every task, with far fewer imagined rollouts than CEM
+(256 scored plans per replan vs 3,000).
+
 ## Next steps
 - Extra seeds and a success-vs-compute Pareto sweep (notebook cells already added).
 - Full slot-insertion task (coverage metric).
-- Fourth task, DMC Reacher, with the same three methods (in progress: `notebooks/colab_reacher.ipynb`).
 - M3: joint training of the LeWM encoder with the VQ-BeT loss.
 
 ## References

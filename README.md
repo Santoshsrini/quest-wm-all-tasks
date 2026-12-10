@@ -146,11 +146,36 @@ The PushT project above is kept as is. OGBench-Cube (single cube, `swm/OGBCube-v
 - **Trivial episodes:** in about 37% of starts the cube already sits within 4 cm of its goal, so a do-nothing policy scores about 37%. Every eval therefore also reports success on the non-trivial episodes.
 - **Files:** `scripts/check_cube_env.py`, `scripts/eval_cube.py`, `notebooks/colab_cube.ipynb`. Drive folder: `MyDrive/quest_wm_cube/`.
 
-## Third task: Two-Room (in progress)
-Same three methods as Cube, on Two-Room: 2D navigation from one room to the other through a door (LeWM's
-`quentinll/lewm-tworooms` and the authors' 10,000-episode dataset). Same protocol; success = the agent ends within
-16 px of the goal. Stage 1 (environment, data and LeWM checks, random baseline) is set up in
-`notebooks/colab_tworoom.ipynb`.
+## Third task: Two-Room
+Same three methods as Cube, on Two-Room: 2D navigation from one room to the other through a door. Uses LeWM's
+`quentinll/lewm-tworooms` and the authors' dataset (10,000 episodes from a noisy scripted driver, 920,809 frames).
+Same protocol (50 episodes, seed 42, goal = +25 steps, 50-step budget); success = the agent comes within 16 px
+of the goal. *Non-trivial* = the 47 episodes where the agent does not already start within 16 px of its goal.
+All runs on one L4 runtime (`notebooks/colab_tworoom.ipynb`).
+
+| Method | Success | Non-trivial success | Time / replan |
+|---|---|---|---|
+| Random | 30% | 26% | – |
+| LeWM + CEM (300 × 10, top-30; the paper's planner) | 86% | 85% | 9.2 s* |
+| **VQ-BeT policy alone** | **100%** | **100%** | **0.19 s** |
+| **VQ-BeT prior + LeWM** (64 samples + 3 CEM rounds) | **100%** | **100%** | 2.4 s* |
+
+\* Averages over very few replans that include GPU warm-up: CEM's two replans took 16.3 s and 2.1 s; the prior
+needed only one replan.
+
+- **Both VQ-BeT methods solve every episode; CEM misses 7.** The policy reaches all 50 goals within 15 steps
+  (3 policy calls) at about a tenth of CEM's steady-state planning time.
+- **The policy learns the average route, not the noise.** On held-out data its per-block numbers are weak
+  (first-code accuracy 0.18, greedy action error 1.30 vs 1.0 for predicting zeros): the demonstrations are noisy,
+  so a single 5-step block is mostly unpredictable. The learned average direction (to the door, then to the goal)
+  is enough, and without the recorded noise it reaches the goal faster than the driver did.
+- **Consistent with the paper,** where goal-conditioned imitation baselines are near 100% on Two-Room and LeWM is lower:
+  LeWM's Two-Room latent space is less structured (consecutive frames are only about 1.6× closer than random
+  pairs, vs 12× on Cube).
+- **Ceiling effect:** at 100% with 50 episodes, Two-Room cannot show the prior improving on the policy; it shows
+  that both beat CEM and that the policy alone is the cheapest.
+- The released `lewm-tworooms` checkpoint has a 3-frame predictor window (the paper text says 1); our code reads it
+  from the checkpoint.
 
 ## Next steps
 - Extra seeds and a success-vs-compute Pareto sweep (notebook cells already added).

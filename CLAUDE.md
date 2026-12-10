@@ -50,13 +50,22 @@ README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
   (`action_dim = A * frameskip`). Cube embeddings: `embed_dataset.py --wm quentinll/lewm-cube` (default is
   lewm-pusht); meta.json records `wm` and `action_dim`. Drive: quest_wm_cube/embeddings/lewm_cube.
 
-## Third task: Two-Room (in progress, same three methods as Cube)
+## Third task: Two-Room (done, same three methods as Cube)
 - scripts/check_tworoom_env.py, notebooks/colab_tworoom.ipynb. Drive: MyDrive/quest_wm_tworoom. W&B: `quest-wm-tworoom`.
 - scripts/eval_task.py is eval_cube.py generalised with a `TASKS` table (`--task {cube,tworoom}`). eval_cube.py
   stays as the reference script for the Cube results.
 - Protocol from third_party/le-wm/config/eval/tworoom.yaml: callables `_set_state(proprio)` / `_set_goal_state(goal_proprio)`,
   success = agent within 16 px of the target (`terminated` in TwoRoomEnv.step). Actions are 2-d (block 10-d).
-  LeWM `quentinll/lewm-tworooms` uses a 1-frame predictor history; CEM 300 x 10 as on Cube.
+  The released `quentinll/lewm-tworooms` checkpoint has a 3-frame predictor history (paper text says 1); CEM 300 x 10.
+
+## Fourth task: DMC Reacher (in progress, same three methods)
+- scripts/check_reacher_env.py, notebooks/colab_reacher.ipynb. Drive: MyDrive/quest_wm_reacher. W&B: `quest-wm-reacher`.
+  `eval_task.py --task reacher`.
+- Protocol from third_party/le-wm/config/eval/reacher.yaml: `swm/ReacherDMControl-v0` with `task=qpos_match`,
+  callables `set_state(qpos, qvel)` / `set_target_qpos(goal_qpos)`; success = every joint within 0.05 rad of the goal
+  pose (ReacherQPosMatchTask). Actions 2-d (block 10-d). Needs dm_control (no ogbench).
+- The dataset is random-policy play (stable-worldmodel scripts/data/collect_reacher.py: 10k episodes x 200 steps),
+  so VQ-BeT learns from hindsight-relabelled random actions, not demonstrations.
 
 ## Pipeline (scripts/, each invoked from the notebook)
 1. `embed_dataset.py --h5 ... --encoder {lewm,resnet18,dinov2} --out_dir E/<enc>`: encodes every

@@ -1,14 +1,16 @@
-"""Goal-conditioned evaluation (LeWM protocol) for the second and third tasks: OGBench-Cube and Two-Room.
+"""Goal-conditioned evaluation (LeWM protocol) for OGBench-Cube, Two-Room and DMC Reacher.
 
 Same protocol for every task (LeWM paper App. D, F.1): 50 start states sampled from the dataset (seed 42),
 goal = the state 25 env steps later in the same episode, 50-step budget, frameskip / action block 5.
 Per task (TASKS below): env, reset callables, success radius, LeWM checkpoint.
   cube     swm/OGBCube-v0, quentinll/lewm-cube, success = cube within 4 cm of its goal
   tworoom  swm/TwoRoom-v1, quentinll/lewm-tworooms, success = agent within 16 px of the goal
+  reacher  swm/ReacherDMControl-v0 (task qpos_match), quentinll/lewm-reacher,
+           success = every joint within 0.05 rad of the goal pose
 
 Methods (same as scripts/eval_cube.py, which stays the reference for the Cube results):
   --method random    sanity floor (no model)
-  --method cem       LeWM + CEM, the paper's planner: 300 samples x 10 iterations (Cube and Two-Room),
+  --method cem       LeWM + CEM, the paper's planner: 300 samples x 10 iterations (all three tasks),
                      top-30 elites, initial variance 1, horizon 5 blocks, execute all 5 then replan.
   --method vqbet     VQ-BeT policy alone: one greedy 5-step block, executed, then query again.
   --method prior     VQ-BeT prior + LeWM planning: 64 VQ-BeT samples in LeWM imagination + 3 CEM rounds
@@ -51,7 +53,7 @@ TASKS = {
                 "target_quat": {"value": "goal_privileged_block_0_quat"}}},
         ],
         pos_key="privileged_block_0_pos", radius=0.04,  # metres, CubeEnv._compute_successes
-        scale_keys=["action"]),
+        dist="l2", scale_keys=["action"]),
     # third_party/le-wm/config/eval/tworoom.yaml
     "tworoom": dict(
         env="swm/TwoRoom-v1", wm="quentinll/lewm-tworooms", world_kw={},
@@ -59,8 +61,17 @@ TASKS = {
             {"method": "_set_state", "args": {"state": {"value": "proprio"}}},
             {"method": "_set_goal_state", "args": {"goal_state": {"value": "goal_proprio"}}},
         ],
-        pos_key="proprio", radius=16.0,  # pixels, TwoRoomEnv.step: terminated = dist < 16
-        scale_keys=["action", "proprio"]),
+        pos_key="proprio", pos_dims=2, radius=16.0,  # pixels, TwoRoomEnv.step: terminated = dist < 16
+        dist="l2", scale_keys=["action", "proprio"]),
+    # third_party/le-wm/config/eval/reacher.yaml
+    "reacher": dict(
+        env="swm/ReacherDMControl-v0", wm="quentinll/lewm-reacher", world_kw=dict(task="qpos_match"),
+        callables=[
+            {"method": "set_state", "args": {"qpos": {"value": "qpos"}, "qvel": {"value": "qvel"}}},
+            {"method": "set_target_qpos", "args": {"target_qpos": {"value": "goal_qpos"}}},
+        ],
+        pos_key="qpos", radius=0.05,  # radians per joint, ReacherQPosMatchTask: all |qpos - target| < 0.05
+        dist="max_abs", scale_keys=["action"]),
 }
 
 
@@ -193,13 +204,14 @@ def main():
     rows = np.sort(valid[rng.choice(len(valid), size=args.num_eval, replace=False)])
     eval_eps, eval_start = ep_col[rows], step_col[rows]
 
-    # ---- trivial episodes: the agent / cube already starts within the success radius of its goal ----
+    # ---- trivial episodes: the agent / cube / arm already starts within the success radius of its goal ----
     goal_rows = rows + args.goal_offset
     assert (ep_col[goal_rows] == eval_eps).all() and (step_col[goal_rows] == eval_start + args.goal_offset).all(), \
         "dataset rows are not contiguous per episode: cannot locate the goal rows"
-    pos = dataset.get_col_data(task["pos_key"])
-    pos = pos[:, :2] if args.task == "tworoom" else pos  # Two-Room proprio = agent (x, y)
-    trivial = np.linalg.norm(pos[goal_rows] - pos[rows], axis=1) <= task["radius"]
+    pos = dataset.get_col_data(task["pos_key"])[:, :task.get("pos_dims")]  # Two-Room proprio[:2] = agent (x, y)
+    diff = pos[goal_rows] - pos[rows]
+    d = np.abs(diff).max(axis=1) if task["dist"] == "max_abs" else np.linalg.norm(diff, axis=1)
+    trivial = d < task["radius"] if task["dist"] == "max_abs" else d <= task["radius"]
 
     world.set_policy(policy)
     t0 = time.time()

@@ -130,20 +130,36 @@ tests/test_vqbet.py       CPU tests
 
 Dependencies are pinned in `colab_requirements.txt`: stable-worldmodel at a fixed GitHub commit, and `transformers<5`.
 
-## Second task: OGBench-Cube (in progress)
+## Second task: OGBench-Cube
 
 The PushT project above is kept as is. OGBench-Cube (single cube, `swm/OGBCube-v0`) is added as a second task with only three methods:
 
 | ID | Method |
 |---|---|
 | `vqbet` | VQ-BeT policy on LeWM embeddings, greedy, replan every block (as M1) |
-| `cem` | LeWM + CEM, 300 × 30 (the LeWM paper's planner, as M0) |
+| `cem` | LeWM + CEM, 300 × 10, top-30 (the LeWM paper's Cube planner, as M0) |
 | `prior` | VQ-BeT prior + LeWM planning: 64 imagined plans + 3 CEM refinement rounds (as M2+) |
 
 - **Protocol:** the LeWM paper's Cube protocol: 50 episodes (seed 42), goal = the state 25 steps later, 50-step budget, frameskip 5. Success means the cube is within 4 cm of its goal position.
-- **Model and data:** the pretrained `quentinll/lewm-cube` and its expert dataset (`ogbench/cube_single_expert`). Actions are 5-d per step, so a block is 25-d.
-- **Status:** step 1 (environment, data and LeWM checks) is done. Step 2, LeWM + CEM with the paper's Cube settings (300 samples × 10 iterations, top-30), scores **76%** (paper: 74%) and **64%** on the 33 non-trivial episodes; random scores 40% / 9%. Step 3a: the whole dataset (2.01M frames) is embedded with LeWM-cube (13 min on an L4). Step 3b, VQ-BeT training, is next, then its two evals.
-- **Trivial episodes:** in about 37% of starts the cube already sits within 4 cm of its goal, so a do-nothing policy scores about 37%. Every eval therefore also reports success on the non-trivial episodes.
+- **Model and data:** the pretrained `quentinll/lewm-cube` and its expert dataset (`ogbench/cube_single_expert`, 2.01M frames). Actions are 5-d per step, so a block is 25-d.
+- **Trivial episodes:** in 17 of the 50 starts the cube already sits within 4 cm of its goal, so a do-nothing policy gets those for free. *Non-trivial* = the other 33 episodes.
+
+| Method | Success | Non-trivial success (33) | Time / replan |
+|---|---|---|---|
+| Random | 40% | 9% | – |
+| LeWM + CEM (300 × 10, top-30; the paper's planner) | 76% | 64% | 11.1 s (T4) |
+| VQ-BeT policy alone | 68% | 55% | 0.25 s (L4) |
+| **VQ-BeT prior + LeWM** (64 samples + 3 CEM rounds) | **100%** | **100%** | 1.5 s (L4) |
+
+- **VQ-BeT prior + LeWM solves every episode,** including all 33 non-trivial ones, where CEM solves 21 and the
+  policy alone 18. It uses 256 imagined rollouts per replan, against CEM's 3,000.
+- **Our CEM matches the paper** (76% vs the paper's 74%), so the gain comes from the prior, not from a weak baseline.
+- **The policy alone is good but not enough:** it learns the expert data well (held-out first-code accuracy about 0.69,
+  greedy action error about 0.45 vs 1.0 for predicting zeros) but executes its first guess. Sampling 64 plans from it
+  and letting LeWM pick and refine the best one closes the gap.
+- **Timing:** CEM ran on a T4 and the VQ-BeT methods on an L4 (the T4 runtime ran out of RAM for them), so the time
+  column is indicative only. The prior's whole 50-episode eval took 172 s, CEM's 255 s.
+- All four runs share the same 50 episodes, budget and goal offset (checked from each `result.json`).
 - **Files:** `scripts/check_cube_env.py`, `scripts/eval_cube.py`, `notebooks/colab_cube.ipynb`. Drive folder: `MyDrive/quest_wm_cube/`.
 
 ## Third task: Two-Room
@@ -179,7 +195,8 @@ needed only one replan.
 
 ## Next steps
 - Extra seeds and a success-vs-compute Pareto sweep (notebook cells already added).
-- Full slot-insertion task (coverage metric), and a second task: OGBench-Cube.
+- Full slot-insertion task (coverage metric).
+- Fourth task, DMC Reacher, with the same three methods (in progress: `notebooks/colab_reacher.ipynb`).
 - M3: joint training of the LeWM encoder with the VQ-BeT loss.
 
 ## References

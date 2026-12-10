@@ -218,17 +218,21 @@ All four runs on one T4 High-RAM runtime (`notebooks/colab_reacher.ipynb`), so t
   5 steps while the prior commits to 25-step plans, which may matter for Reacher's strict 0.05 rad target (not tested).
 - 3 episodes defeat every method.
 
-## Summary: three tasks, same three methods
-One run each under the LeWM paper's protocol (seed 42, 50 episodes).
+## Summary: four tasks, same three methods
+One run each under the LeWM paper's protocol (seed 42, 50 episodes). VQ-BeT is trained the same way on every task
+(goal + 3 history embeddings → one 5-step action block), and the prior + LeWM planner uses the same settings everywhere.
 
 | Task | LeWM + CEM | VQ-BeT policy | VQ-BeT prior + LeWM |
 |---|---|---|---|
+| PushT | 90%* | 36% (M1) | **92%** (M2+) |
 | OGBench-Cube | 76% | 68% | **100%** |
 | Two-Room | 86% | **100%** | **100%** |
 | DMC Reacher | 76% | 84% | **86%** |
 
+\* PushT CEM uses 300 × 30 (the paper's PushT setting); the other tasks use 300 × 10 (the paper's setting for them).
+
 VQ-BeT prior + LeWM is the best or tied-best method on every task, with far fewer imagined rollouts than CEM
-(256 scored plans per replan vs 3,000).
+(256 scored plans per replan vs 3,000 on Cube / Two-Room / Reacher and 9,000 on PushT).
 
 ## Next steps
 - Extra seeds and a success-vs-compute Pareto sweep (notebook cells already added).

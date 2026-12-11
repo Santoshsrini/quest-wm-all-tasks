@@ -2,9 +2,24 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Quest Lab (IISc) research sprint: VQ-BeT × JEPA (LeWorldModel) on goal-conditioned PushT.
-VQ-BeT is used as a learned proposal prior for planning in a frozen LeWM latent space.
-README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
+Quest Lab (IISc) research sprint: VQ-BeT × JEPA (LeWorldModel) on four goal-conditioned tasks from the LeWM paper
+(PushT, OGBench-Cube, Two-Room, DMC Reacher). VQ-BeT is used as a learned proposal prior for planning in a frozen
+LeWM latent space. All four tasks are done.
+
+## How results are presented
+- Exactly three methods everywhere: **Imitation (VQ-BeT)**, **Planning (LeWM + CEM)**, **Both (ours): VQ-BeT prior + LeWM**.
+  Internal PushT labels map as M1 = imitation (`m1_policy_greedy`), M0 = CEM (`m0_cem300x30`), M2+ = ours
+  (`m2p_prior64_ref3`); other tasks use tags `vqbet_policy`, `cem_300x10`, `prior64_ref3`. Do not reintroduce
+  B1/M2/sweeps/extra seeds/significance tests in user-facing text unless asked.
+- Final results (seed 42, 50 eps; success %): PushT 36 / 90 / 92; Cube 68 / 76 / 100; Two-Room 100 / 86 / 100;
+  Reacher 84 / 76 / 86 (imitation / CEM / ours). Cost is reported as plans scored per decision (0 / 3,000 or
+  9,000 on PushT / 256), not wall-clock, because tasks ran on different GPUs.
+- README.md: one success table and one cost table (methods × tasks), short per-task notes, caveats.
+  notebooks/summary.ipynb is the reader-facing story (edited by the user; keep their edits).
+  notebooks/rollouts.html embeds all 600 eval videos (built in Colab from the Drive results folders).
+- Our eval samples episodes with `rng.choice(len(valid))`; le-wm's eval.py uses `len(valid_indices) - 1`, so our 50
+  episodes differ from the paper's (same rules and distribution). Do not claim identical episodes.
+- Do not change eval/training code unless the user asks; results are final.
 
 ## Environment constraints
 - The Mac (M1, 8 GB) has under 1 GB of free disk. Do NOT pip install heavy packages locally.
@@ -15,7 +30,7 @@ README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
   F.scaled_dot_product_attention. stable-worldmodel is NOT installed locally, and the tests
   stub LeWM and the cost evaluator (`StubWM` and `StubCost` in tests/test_vqbet.py).
   Only scripts/ may import `stable_worldmodel` at top level. src/ imports it lazily (see wm.py).
-- All GPU work runs on Colab Pro (L4) through notebooks/colab_pusht.ipynb. Code reaches
+- All GPU work runs on Colab Pro through notebooks/colab_{pusht,cube,tworoom,reacher}.ipynb. Code reaches
   Colab through a private GitHub repo (`git pull`, then `pip install -e`, so pushing to master
   is how code gets deployed). Persistent state lives in Drive under
   MyDrive/quest_wm/{data,embeddings,checkpoints,results}.
@@ -64,8 +79,8 @@ README.md has the method table (B1/M0/M1/M2/M2+), protocol and results.
 - Protocol from third_party/le-wm/config/eval/reacher.yaml: `swm/ReacherDMControl-v0` with `task=qpos_match`,
   callables `set_state(qpos, qvel)` / `set_target_qpos(goal_qpos)`; success = every joint within 0.05 rad of the goal
   pose (ReacherQPosMatchTask). Actions 2-d (block 10-d). Needs dm_control (no ogbench).
-- The dataset is random-policy play (stable-worldmodel scripts/data/collect_reacher.py: 10k episodes x 200 steps),
-  so VQ-BeT learns from hindsight-relabelled random actions, not demonstrations.
+- Dataset provenance is unclear: the paper text says SAC, while the file is named `reacher_random` and our check found
+  uncorrelated actions (corr 0.00, std 0.577). Do not state either as fact in user-facing text.
 
 ## Pipeline (scripts/, each invoked from the notebook)
 1. `embed_dataset.py --h5 ... --encoder {lewm,resnet18,dinov2} --out_dir E/<enc>`: encodes every

@@ -13,6 +13,3 @@ outputs/
 *.pdf
 .DS_Store
 .ipynb_checkpoints/
-
-# website videos are committed on purpose
-!docs/videos/**/*.mp4

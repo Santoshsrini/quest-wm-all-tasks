@@ -2,6 +2,8 @@
 
 Quest Lab, IISc: a Physical AI research sprint on goal-conditioned control.
 
+**Website:** [santoshsrini.github.io/quest-wm-all-tasks](https://santoshsrini.github.io/quest-wm-all-tasks/): overview, results and every evaluation rollout.
+
 We combine a frozen **JEPA world model** (LeWorldModel, LeWM) with **VQ-BeT**, a goal-conditioned imitation policy.
 VQ-BeT proposes action plans, and LeWM scores them in its latent space. We compare three methods on four tasks
 from the LeWM paper, under the paper's evaluation protocol.
